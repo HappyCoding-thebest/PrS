@@ -143,6 +143,37 @@ def test_empty_order_shows_retry_delay_instead_of_raw_api_code(monkeypatch):
     assert any("Réessaie dans 60 secondes." in message for message in messages)
 
 
+def test_flood_order_shows_retry_delay_and_possible_active_assignment(monkeypatch):
+    class FakeClient:
+        def __init__(self, token):
+            assert token == "prsa_test-secret"
+
+        def services(self):
+            return [{"service_id": 2, "platform": "instagram", "action": "like", "available": 1}]
+
+        def accounts(self):
+            return [{"username": "nature_with_eliza", "status": "active"}]
+
+        def account_confirmation(self, _username):
+            return {"state": "confirmed"}
+
+        def get_order(self, **_kwargs):
+            raise main.pr_social_api.PrSocialApiError("flood", retry_after=120)
+
+    messages = []
+    monkeypatch.setattr(main.Prompt, "ask", lambda *_args, **_kwargs: "prsa_test-secret")
+    monkeypatch.setattr(main.pr_social_api, "PrSocialApiClient", FakeClient)
+    monkeypatch.setattr(main.interface, "confirm", lambda *_args, **_kwargs: True)
+    monkeypatch.setattr(main.interface, "message", lambda text, *_args, **_kwargs: messages.append(text))
+
+    main._pr_social_manual_task()
+
+    assert any(
+        "Attends 120 secondes" in message and "commande peut déjà être active" in message
+        for message in messages
+    )
+
+
 def test_confirmed_account_can_choose_follow_service(monkeypatch):
     class FakeClient:
         def __init__(self, _token):

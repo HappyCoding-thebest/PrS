@@ -52,6 +52,14 @@ peuvent déjà être prises ou ne pas convenir à ce compte. Attends le délai i
 par CONSTANT (généralement 60 secondes) avant de réessayer; ne relance pas en
 boucle.
 
+## L'API répond `flood` pour une commande
+
+PR.SOCIAL limite temporairement la demande. Attends le nombre de secondes
+affiché par CONSTANT avant de réessayer. Cela peut être un délai après une
+réponse `empty`, une limite de fréquence ou une commande déjà active sur ce
+compte. Ne relance pas en boucle; une commande réservée expire au bout de
+600 secondes.
+
 ## Mise à jour Git refusée
 
 Vérifie la connexion, `git status` et la configuration du remote. Sauvegarde tes

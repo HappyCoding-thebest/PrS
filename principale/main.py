@@ -327,6 +327,20 @@ def _pr_social_manual_task() -> None:
                     "yellow",
                 )
                 return
+            if exc.code == "flood":
+                if exc.retry_after is None:
+                    interface.message(
+                        "PR.SOCIAL limite temporairement cette demande. Une commande peut déjà être active; "
+                        "attends avant de réessayer.",
+                        "yellow",
+                    )
+                else:
+                    interface.message(
+                        f"PR.SOCIAL limite temporairement cette demande. Attends {exc.retry_after} secondes "
+                        "avant de réessayer; une commande peut déjà être active.",
+                        "yellow",
+                    )
+                return
             interface.message(f"Impossible d’obtenir la commande : {exc}", "red")
             return
 

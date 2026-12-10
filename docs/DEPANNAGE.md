@@ -44,6 +44,14 @@ Termux:API depuis la même source que Termux, puis exécute `pkg install termux-
 dans Termux. Android ouvrira Instagram si ses liens sont associés à l'application;
 sinon, le navigateur sera utilisé.
 
+## L'API répond `empty` pour une commande
+
+Cela signifie qu'aucune commande n'est attribuable à `nature_with_eliza` sur ce
+service pour le moment. Même si `/services` affiche des commandes ouvertes, elles
+peuvent déjà être prises ou ne pas convenir à ce compte. Attends le délai indiqué
+par CONSTANT (généralement 60 secondes) avant de réessayer; ne relance pas en
+boucle.
+
 ## Mise à jour Git refusée
 
 Vérifie la connexion, `git status` et la configuration du remote. Sauvegarde tes

@@ -15,6 +15,11 @@ REQUEST_TIMEOUT = 30
 class PrSocialApiError(RuntimeError):
     """Erreur API sans divulgation du jeton ou de l'URL authentifiée."""
 
+    def __init__(self, code: str, *, retry_after: int | None = None) -> None:
+        self.code = code
+        self.retry_after = retry_after
+        super().__init__(code)
+
 
 class PrSocialApiClient:
     def __init__(self, token: str) -> None:
@@ -46,7 +51,10 @@ class PrSocialApiClient:
             code = str(error)
             if not re.fullmatch(r"[a-z0-9_]+", code):
                 code = "erreur_api_inconnue"
-            raise PrSocialApiError(code)
+            retry_after = data.get("retry_after")
+            if type(retry_after) is not int or retry_after < 0:
+                retry_after = None
+            raise PrSocialApiError(code, retry_after=retry_after)
         return data
 
     def services(self) -> list[dict]:

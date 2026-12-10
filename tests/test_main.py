@@ -109,6 +109,35 @@ def test_pr_social_task_opens_link_waits_and_stops_while_api_check_is_pending(mo
     assert any("vérifie encore" in message for message in messages)
 
 
+def test_empty_order_shows_retry_delay_instead_of_raw_api_code(monkeypatch):
+    class FakeClient:
+        def __init__(self, token):
+            assert token == "prsa_test-secret"
+            pass
+
+        def services(self):
+            return [{"service_id": 2, "platform": "instagram", "action": "like", "available": 1}]
+
+        def accounts(self):
+            return [{"username": "nature_with_eliza", "status": "active"}]
+
+        def account_confirmation(self, _username):
+            return {"state": "confirmed"}
+
+        def get_order(self, **_kwargs):
+            raise main.pr_social_api.PrSocialApiError("empty", retry_after=60)
+
+    messages = []
+    monkeypatch.setattr(main.Prompt, "ask", lambda *_args, **_kwargs: "prsa_test-secret")
+    monkeypatch.setattr(main.pr_social_api, "PrSocialApiClient", FakeClient)
+    monkeypatch.setattr(main.interface, "confirm", lambda *_args, **_kwargs: True)
+    monkeypatch.setattr(main.interface, "message", lambda text, *_args, **_kwargs: messages.append(text))
+
+    main._pr_social_manual_task()
+
+    assert any("Réessaie dans 60 secondes." in message for message in messages)
+
+
 def test_pr_social_key_is_prompted_hidden_before_api_access(monkeypatch):
     events = []
 

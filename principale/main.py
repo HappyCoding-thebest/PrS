@@ -294,6 +294,14 @@ def _pr_social_manual_task() -> None:
                 account_identity=account_name,
             )
         except pr_social_api.PrSocialApiError as exc:
+            if exc.code == "empty":
+                retry_after = exc.retry_after if exc.retry_after is not None else 60
+                interface.message(
+                    f"Aucune commande n’est disponible pour @{account_name} pour le moment. "
+                    f"Réessaie dans {retry_after} secondes.",
+                    "yellow",
+                )
+                return
             interface.message(f"Impossible d’obtenir la commande : {exc}", "red")
             return
 

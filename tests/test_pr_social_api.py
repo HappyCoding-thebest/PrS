@@ -50,6 +50,21 @@ def test_business_error_is_explicit_and_does_not_echo_unknown_text(monkeypatch):
     assert "prsa_test-secret" not in str(exc.value)
 
 
+def test_empty_order_error_preserves_retry_after(monkeypatch):
+    monkeypatch.setattr(
+        pr_social_api,
+        "urlopen",
+        lambda *_args, **_kwargs: FakeResponse({"error": "empty", "retry_after": 60}),
+    )
+    client = pr_social_api.PrSocialApiClient(token="prsa_test-secret")
+
+    with pytest.raises(pr_social_api.PrSocialApiError, match="empty") as exc:
+        client.get_order(service_id=2, account_identity="nature_with_eliza")
+
+    assert exc.value.code == "empty"
+    assert exc.value.retry_after == 60
+
+
 @pytest.mark.parametrize("token", ["", "invalid-token"])
 def test_client_rejects_missing_or_malformed_tokens(token):
     with pytest.raises(pr_social_api.PrSocialApiError):

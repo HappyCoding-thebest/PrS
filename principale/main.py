@@ -246,18 +246,15 @@ def _pr_social_manual_task() -> None:
         interface.message(f"API PR.SOCIAL : {exc}", "red")
         return
 
-    like_services = [
+    available_services = [
         service
         for service in services
         if service.get("platform") == "instagram"
-        and service.get("action") == "like"
+        and service.get("action") in {"like", "follow"}
         and isinstance(service.get("service_id"), int)
         and isinstance(service.get("available"), int)
         and service["available"] > 0
     ]
-    if not like_services:
-        interface.message("Aucune commande Instagram « J’aime » n’est disponible.", "yellow")
-        return
     if confirmation.get("state") in {"waiting", "checking"}:
         interface.message(
             f"Confirmation Instagram en cours (@{account_name}) : {confirmation['state']}.",
@@ -265,24 +262,52 @@ def _pr_social_manual_task() -> None:
         )
         return
 
-    service = like_services[0]
-    if len(like_services) > 1:
-        service_ids = [str(item["service_id"]) for item in like_services]
-        selected_id = Prompt.ask(
-            "Service J’aime à utiliser",
-            choices=service_ids,
-            default=service_ids[0],
-        )
-        service = next(item for item in like_services if str(item["service_id"]) == selected_id)
+    if confirmation.get("state") != "confirmed":
+        available_services = [service for service in available_services if service["action"] == "like"]
+        if any(service.get("action") == "follow" for service in services):
+            interface.message(
+                "Follow sera disponible après la confirmation du premier J’aime par PR.SOCIAL.",
+                "yellow",
+            )
+    if not available_services:
+        interface.message("Aucune commande Instagram éligible n’est disponible pour ce compte.", "yellow")
+        return
 
-    interface.message(
-        f"Compte PR.SOCIAL actif : @{account_name} — première action requise : J’aime "
-        f"(état {confirmation.get('state', 'inconnu')}).",
-        "cyan",
+    action_labels = {"like": "J’aime", "follow": "Suivre"}
+    available_services.sort(key=lambda service: ("like", "follow").index(service["action"]))
+    services_description = ", ".join(
+        f"{service['service_id']} {action_labels[service['action']]} ({service['available']} ouverte(s))"
+        for service in available_services
     )
+    interface.message(f"Services Instagram disponibles : {services_description}.", "cyan")
+
+    if confirmation.get("state") == "confirmed":
+        interface.message(f"Compte PR.SOCIAL confirmé : @{account_name}.", "cyan")
+    else:
+        interface.message(
+            f"Compte PR.SOCIAL actif : @{account_name} — la première action requise est un J’aime "
+            f"(état {confirmation.get('state', 'inconnu')}).",
+            "cyan",
+        )
     while True:
+        service = available_services[0]
+        if len(available_services) > 1:
+            service_ids = [str(item["service_id"]) for item in available_services]
+            choices_label = ", ".join(
+                f"{item['service_id']}={action_labels[item['action']]}" for item in available_services
+            )
+            selected_id = Prompt.ask(
+                f"Choisis un service ({choices_label})",
+                choices=service_ids,
+                default=service_ids[0],
+            )
+            service = next(item for item in available_services if str(item["service_id"]) == selected_id)
+
+        action = service["action"]
+        action_label = action_labels[action]
+        link_kind = "publication" if action == "like" else "profil"
         if not interface.confirm(
-            f"Réserver une commande J’aime (service {service['service_id']}) ?",
+            f"Réserver une commande « {action_label} » (service {service['service_id']}) ?",
             default=False,
         ):
             interface.message("Aucune autre commande réservée.", "dim")
@@ -297,7 +322,7 @@ def _pr_social_manual_task() -> None:
             if exc.code == "empty":
                 retry_after = exc.retry_after if exc.retry_after is not None else 60
                 interface.message(
-                    f"Aucune commande n’est disponible pour @{account_name} pour le moment. "
+                    f"Aucune commande « {action_label} » n’est disponible pour @{account_name} pour le moment. "
                     f"Réessaie dans {retry_after} secondes.",
                     "yellow",
                 )
@@ -306,9 +331,9 @@ def _pr_social_manual_task() -> None:
             return
 
         try:
-            url = liens.normalize_instagram_url(order["url"], "publication")
+            url = liens.normalize_instagram_url(order["url"], link_kind)
         except liens.LinkError as exc:
-            interface.message(f"Le lien reçu n’est pas une publication Instagram valide : {exc}", "red")
+            interface.message(f"Le lien reçu n’est pas un lien Instagram valide : {exc}", "red")
             try:
                 client.ignore_order(order_id=order["id"], account_identity=account_name)
             except pr_social_api.PrSocialApiError as release_error:
@@ -327,11 +352,14 @@ def _pr_social_manual_task() -> None:
             opened = False
             interface.message(f"Ouverture automatique impossible : {exc}", "yellow")
         if opened:
-            interface.message("Instagram a été ouvert. Effectue le J’aime manuellement, puis reviens ici.", "yellow")
+            interface.message(
+                f"Instagram a été ouvert. Effectue « {action_label} » manuellement, puis reviens ici.",
+                "yellow",
+            )
         else:
             interface.message("Copie le lien affiché et ouvre-le dans Instagram.", "yellow")
 
-        if not interface.confirm("As-tu réellement effectué le J’aime dans Instagram ?", default=False):
+        if not interface.confirm(f"As-tu réellement effectué « {action_label} » dans Instagram ?", default=False):
             try:
                 client.ignore_order(order_id=order["id"], account_identity=account_name)
             except pr_social_api.PrSocialApiError as exc:
@@ -350,7 +378,7 @@ def _pr_social_manual_task() -> None:
 
         if result.get("status") == "on_check":
             interface.message(
-                "Action transmise. PR.SOCIAL vérifie encore le J’aime; cela peut prendre plusieurs minutes. "
+                f"Action transmise. PR.SOCIAL vérifie encore « {action_label} »; cela peut prendre plusieurs minutes. "
                 "Aucune nouvelle commande ne sera prise tant que cette vérification est en cours.",
                 "yellow",
             )

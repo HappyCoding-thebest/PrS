@@ -33,7 +33,10 @@ def test_pr_social_task_is_released_instead_of_reported_without_manual_completio
             self.ignored = False
 
         def services(self):
-            return [{"service_id": 2, "platform": "instagram", "action": "like", "available": 1}]
+            return [
+                {"service_id": 1, "platform": "instagram", "action": "follow", "available": 3},
+                {"service_id": 2, "platform": "instagram", "action": "like", "available": 1},
+            ]
 
         def accounts(self):
             return [{"username": "nature_with_eliza", "status": "active"}]
@@ -42,6 +45,7 @@ def test_pr_social_task_is_released_instead_of_reported_without_manual_completio
             return {"state": "none", "how": "like_task"}
 
         def get_order(self, **_kwargs):
+            self.service_id = _kwargs["service_id"]
             return {"id": 42, "url": "https://www.instagram.com/p/example/"}
 
         def ignore_order(self, **_kwargs):
@@ -65,6 +69,7 @@ def test_pr_social_task_is_released_instead_of_reported_without_manual_completio
 
     assert client.ignored
     assert not client.checked
+    assert client.service_id == 2
 
 
 def test_pr_social_task_opens_link_waits_and_stops_while_api_check_is_pending(monkeypatch):
@@ -136,6 +141,52 @@ def test_empty_order_shows_retry_delay_instead_of_raw_api_code(monkeypatch):
     main._pr_social_manual_task()
 
     assert any("Réessaie dans 60 secondes." in message for message in messages)
+
+
+def test_confirmed_account_can_choose_follow_service(monkeypatch):
+    class FakeClient:
+        def __init__(self, _token):
+            self.service_id = None
+            self.ignored = False
+
+        def services(self):
+            return [
+                {"service_id": 1, "platform": "instagram", "action": "follow", "available": 3},
+                {"service_id": 2, "platform": "instagram", "action": "like", "available": 1},
+            ]
+
+        def accounts(self):
+            return [{"username": "nature_with_eliza", "status": "active"}]
+
+        def account_confirmation(self, _username):
+            return {"state": "confirmed"}
+
+        def get_order(self, **kwargs):
+            self.service_id = kwargs["service_id"]
+            return {"id": 43, "url": "https://www.instagram.com/target_profile/"}
+
+        def ignore_order(self, **_kwargs):
+            self.ignored = True
+            return {"ok": True}
+
+    client = FakeClient("prsa_test-secret")
+    prompts = iter(("prsa_test-secret", "1"))
+    confirmations = iter((True, False))
+    opened_urls = []
+    messages = []
+    monkeypatch.setattr(main.Prompt, "ask", lambda *_args, **_kwargs: next(prompts))
+    monkeypatch.setattr(main.pr_social_api, "PrSocialApiClient", lambda **_kwargs: client)
+    monkeypatch.setattr(main.interface, "confirm", lambda *_args, **_kwargs: next(confirmations))
+    monkeypatch.setattr(main.instagram_api, "open_instagram_url", lambda url: opened_urls.append(url) or True)
+    monkeypatch.setattr(main.interface.console, "print", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(main.interface, "message", lambda text, *_args, **_kwargs: messages.append(text))
+
+    main._pr_social_manual_task()
+
+    assert client.service_id == 1
+    assert client.ignored
+    assert opened_urls == ["https://www.instagram.com/target_profile/"]
+    assert any("Suivre" in message for message in messages)
 
 
 def test_pr_social_key_is_prompted_hidden_before_api_access(monkeypatch):

@@ -18,8 +18,10 @@
 - `[12] Aide et documentation` : rappelle le fonctionnement et l'emplacement des
   guides.
 - `[13] Tâche manuelle PR.SOCIAL` : vérifie les services et le compte lié, puis
-  peut réserver une commande Instagram « J’aime » pour `nature_with_eliza`.
-  CONSTANT affiche et ouvre le lien; l’action doit être effectuée manuellement,
+  peut réserver les services Instagram « J’aime » et « Suivre » pour
+  `nature_with_eliza`. Le compte doit d’abord confirmer son premier J’aime;
+  Follow sera proposé lorsque PR.SOCIAL confirmera le compte. CONSTANT affiche
+  et ouvre le lien; l’action doit être effectuée manuellement,
   puis confirmée dans Termux. Après 10 secondes, l’application demande à
   PR.SOCIAL l’état de la commande. Si l’API répond `on_check`, la vérification
   continue côté PR.SOCIAL et aucune autre commande n’est prise. Si l’action

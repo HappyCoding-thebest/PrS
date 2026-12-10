@@ -21,8 +21,14 @@
 - `[13] Mettre à jour CONSTANT` : lance `git pull --ff-only` après confirmation.
 - `[14] Aide et documentation` : rappelle le fonctionnement et l'emplacement des
   guides.
+- `[15] Tâche manuelle PR.SOCIAL` : vérifie les services et le compte lié, puis
+  peut réserver une commande Instagram « J’aime » pour `nature_with_eliza`.
+  L’action doit être effectuée manuellement dans Instagram avant confirmation;
+  sinon, la commande est libérée. CONSTANT ne clique pas et ne déclare jamais
+  automatiquement une action.
 - `[00] Se déconnecter ou quitter` : ferme la session locale.
 
-Le menu ne fournit pas de bot. L'API officielle configurée dans cette version ne
-permet aucune action d'engagement automatisée; CONSTANT ne contourne pas cette
-limite.
+Avant toute requête PR.SOCIAL, CONSTANT demande la clé API dans une invite
+masquée. Elle n'est ni affichée ni enregistrée. Une commande réservée expire
+après 600 secondes; utilise l'option proposée pour la libérer si tu ne réalises
+pas l'action.

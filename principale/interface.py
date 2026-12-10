@@ -34,6 +34,7 @@ MENU_OPTIONS = (
     (12, "⚙️ Paramètres"),
     (13, "🔄 Mettre à jour CONSTANT"),
     (14, "📖 Aide et documentation"),
+    (15, "🧩 Tâche manuelle PR.SOCIAL"),
 )
 
 

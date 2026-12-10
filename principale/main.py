@@ -13,8 +13,9 @@ from pathlib import Path
 from rich.progress import BarColumn, Progress, TextColumn
 from rich.table import Table
 from rich.prompt import Prompt
+from rich.text import Text
 
-from . import auth, comptes, configuration, interface, instagram_api, journal, liens, simulation
+from . import auth, comptes, configuration, interface, instagram_api, journal, liens, pr_social_api, simulation
 
 
 def _online() -> bool:
@@ -235,6 +236,110 @@ def _manual_action(kind: str, config: dict) -> None:
     )
 
 
+def _pr_social_manual_task() -> None:
+    account_name = "nature_with_eliza"
+    token = Prompt.ask("Colle la clé API PR.SOCIAL", password=True).strip()
+    try:
+        client = pr_social_api.PrSocialApiClient(token=token)
+        services = client.services()
+        accounts = client.accounts()
+        account = next(
+            (
+                item
+                for item in accounts
+                if isinstance(item.get("username"), str)
+                and item["username"].casefold() == account_name.casefold()
+            ),
+            None,
+        )
+        if account is None or account.get("status") != "active":
+            interface.message(f"@{account_name} n'est pas actif dans le compte PR.SOCIAL.", "yellow")
+            return
+        confirmation = client.account_confirmation(account_name)
+    except pr_social_api.PrSocialApiError as exc:
+        interface.message(f"API PR.SOCIAL : {exc}", "red")
+        return
+
+    like_services = [
+        service
+        for service in services
+        if service.get("platform") == "instagram"
+        and service.get("action") == "like"
+        and isinstance(service.get("service_id"), int)
+        and isinstance(service.get("available"), int)
+        and service["available"] > 0
+    ]
+    if not like_services:
+        interface.message("Aucune commande Instagram « J’aime » n’est disponible.", "yellow")
+        return
+    if confirmation.get("state") in {"waiting", "checking"}:
+        interface.message(
+            f"Confirmation Instagram en cours (@{account_name}) : {confirmation['state']}.",
+            "yellow",
+        )
+        return
+
+    service = like_services[0]
+    if len(like_services) > 1:
+        service_ids = [str(item["service_id"]) for item in like_services]
+        selected_id = Prompt.ask(
+            "Service J’aime à utiliser",
+            choices=service_ids,
+            default=service_ids[0],
+        )
+        service = next(item for item in like_services if str(item["service_id"]) == selected_id)
+
+    interface.message(
+        f"Compte PR.SOCIAL actif : @{account_name} — première action requise : J’aime "
+        f"(état {confirmation.get('state', 'inconnu')}).",
+        "cyan",
+    )
+    if not interface.confirm(
+        f"Réserver une commande J’aime (service {service['service_id']}) ?",
+        default=False,
+    ):
+        interface.message("Aucune commande réservée.", "dim")
+        return
+
+    try:
+        order = client.get_order(
+            service_id=service["service_id"],
+            account_identity=account_name,
+        )
+    except pr_social_api.PrSocialApiError as exc:
+        interface.message(f"Impossible d’obtenir la commande : {exc}", "red")
+        return
+
+    interface.console.print(
+        Text(
+            f"Commande {order['id']} — ouvre manuellement cette URL avec @{account_name} :\n{order['url']}",
+            style="cyan",
+        )
+    )
+    interface.message(
+        "CONSTANT n'effectue pas le J’aime. La commande expire après 600 secondes.",
+        "yellow",
+    )
+    if not interface.confirm("As-tu réellement effectué le J’aime dans Instagram ?", default=False):
+        try:
+            client.ignore_order(order_id=order["id"], account_identity=account_name)
+        except pr_social_api.PrSocialApiError as exc:
+            interface.message(f"Libération impossible : {exc}", "red")
+        else:
+            interface.message("Commande libérée; aucune action n’a été déclarée.", "dim")
+        return
+
+    try:
+        result = client.check_order(order_id=order["id"], account_identity=account_name)
+    except pr_social_api.PrSocialApiError as exc:
+        interface.message(f"Déclaration impossible : {exc}", "red")
+        return
+    status = result.get("status", "reçue")
+    reward = result.get("reward")
+    reward_text = f" — récompense : {reward} USD" if reward is not None else ""
+    interface.message(f"Déclaration envoyée à PR.SOCIAL (état : {status}){reward_text}.", "green")
+
+
 def _simulate() -> None:
     choice = Prompt.ask(
         "Simuler avec [e]xemples fictifs ou [l]iens enregistrés ?",
@@ -445,6 +550,8 @@ def _dispatch(choice: int, config: dict) -> bool:
         _update()
     elif choice == 14:
         _help()
+    elif choice == 15:
+        _pr_social_manual_task()
     else:
         interface.message("Option inconnue.", "yellow")
     return True

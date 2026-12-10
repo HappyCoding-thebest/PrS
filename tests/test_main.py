@@ -23,3 +23,72 @@ def test_login_success_clears_connection_screen_before_menu(tmp_path, monkeypatc
 
     assert main.run([]) == 0
     assert pages == ["Connexion", None, "Session terminée"]
+
+
+def test_pr_social_task_is_released_instead_of_reported_without_manual_completion(monkeypatch):
+    class FakeClient:
+        def __init__(self, token):
+            assert token == "prsa_test-secret"
+            self.checked = False
+            self.ignored = False
+
+        def services(self):
+            return [{"service_id": 2, "platform": "instagram", "action": "like", "available": 1}]
+
+        def accounts(self):
+            return [{"username": "nature_with_eliza", "status": "active"}]
+
+        def account_confirmation(self, _username):
+            return {"state": "none", "how": "like_task"}
+
+        def get_order(self, **_kwargs):
+            return {"id": 42, "url": "https://www.instagram.com/p/example/"}
+
+        def ignore_order(self, **_kwargs):
+            self.ignored = True
+            return {"ok": True}
+
+        def check_order(self, **_kwargs):
+            self.checked = True
+            return {"ok": True}
+
+    client = FakeClient(token="prsa_test-secret")
+    confirmations = iter((True, False))
+    monkeypatch.setattr(main.Prompt, "ask", lambda *_args, **_kwargs: "prsa_test-secret")
+    monkeypatch.setattr(main.pr_social_api, "PrSocialApiClient", lambda **_kwargs: client)
+    monkeypatch.setattr(main.interface, "confirm", lambda *_args, **_kwargs: next(confirmations))
+    monkeypatch.setattr(main.interface.console, "print", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(main.interface, "message", lambda *_args, **_kwargs: None)
+
+    main._pr_social_manual_task()
+
+    assert client.ignored
+    assert not client.checked
+
+
+def test_pr_social_key_is_prompted_hidden_before_api_access(monkeypatch):
+    events = []
+
+    class FakeClient:
+        def __init__(self, token):
+            events.append(("client", token))
+
+        def services(self):
+            events.append(("services",))
+            raise main.pr_social_api.PrSocialApiError("test")
+
+    def prompt(_message, *, password):
+        events.append(("prompt", password))
+        return "prsa_test-secret"
+
+    monkeypatch.setattr(main.Prompt, "ask", prompt)
+    monkeypatch.setattr(main.pr_social_api, "PrSocialApiClient", FakeClient)
+    monkeypatch.setattr(main.interface, "message", lambda *_args, **_kwargs: None)
+
+    main._pr_social_manual_task()
+
+    assert events == [
+        ("prompt", True),
+        ("client", "prsa_test-secret"),
+        ("services",),
+    ]

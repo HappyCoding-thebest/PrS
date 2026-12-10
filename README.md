@@ -8,17 +8,18 @@ Il n'automatise ni les mentions J'aime ni les abonnements.
 
 - Les profils sont enregistrés localement comme des identifiants. Ils ne sont
   pas connectés à Instagram.
-- L'intégration OAuth officielle Instagram n'est pas configurée dans cette
-  version. Aucun mot de passe Instagram, jeton ou cookie n'est demandé ou stocké.
+- CONSTANT ne demande aucun mot de passe Instagram ni cookie. Avant une tâche
+  PR.SOCIAL, il demande la clé API dans une invite masquée et ne la sauvegarde
+  pas; la fonction de tâche reste manuelle.
 - L'ouverture d'une publication ou d'un profil lance le navigateur. Toute action
   éventuelle est faite manuellement par l'utilisateur dans Instagram.
 - La simulation est locale et n'envoie aucune requête d'interaction à Instagram.
 - Les données personnelles de l'application restent dans le dossier privé
   utilisateur et ne doivent pas être ajoutées à Git.
 
-Une intégration OAuth réelle nécessitera une application Meta enregistrée et
-autorisée, ses URI de redirection et une implémentation officielle vérifiée.
-CONSTANT ne prétend pas disposer de cette intégration.
+Les profils locaux CONSTANT restent distincts des comptes liés dans PR.SOCIAL.
+La tâche PR.SOCIAL affiche le lien et ne la déclare qu'après confirmation
+explicite que l'action a été réalisée manuellement.
 
 ## Installation Termux depuis zéro
 
@@ -46,7 +47,7 @@ cd ~/PrS && git pull --ff-only && bash install.sh
 
 ## Menu
 
-Les options sont numérotées `[01]` à `[14]`; `[00]` déconnecte et quitte.
+Les options sont numérotées `[01]` à `[15]`; `[00]` déconnecte et quitte.
 L'écran d'aide intégré et les guides du dossier `docs/` décrivent chaque option.
 
 ## Tests

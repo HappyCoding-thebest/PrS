@@ -39,8 +39,10 @@ identifiant après le domaine).
 ## Le navigateur ne s'ouvre pas
 
 Copie l'URL affichée et ouvre-la manuellement dans Instagram ou un navigateur.
-Sur Termux, installe Termux:API si tu veux utiliser `termux-open-url`, puis
-autorise le lien demandé par Android.
+Pour l'ouverture automatique dans Termux, installe l'application complémentaire
+Termux:API depuis la même source que Termux, puis exécute `pkg install termux-api`
+dans Termux. Android ouvrira Instagram si ses liens sont associés à l'application;
+sinon, le navigateur sera utilisé.
 
 ## Mise à jour Git refusée
 

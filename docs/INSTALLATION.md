@@ -57,7 +57,7 @@ cd ~/PrS
 
 ## Mettre à jour un clone
 
-Depuis `~/PrS`, utilise `[13] Mettre à jour CONSTANT` ou exécute :
+Depuis `~/PrS`, utilise `[11] Mettre à jour CONSTANT` ou exécute :
 
 ```sh
 git pull --ff-only

@@ -13,13 +13,14 @@ Il n'automatise ni les mentions J'aime ni les abonnements.
   pas; la fonction de tâche reste manuelle.
 - L'ouverture d'une publication ou d'un profil lance le navigateur. Toute action
   éventuelle est faite manuellement par l'utilisateur dans Instagram.
-- La simulation est locale et n'envoie aucune requête d'interaction à Instagram.
 - Les données personnelles de l'application restent dans le dossier privé
   utilisateur et ne doivent pas être ajoutées à Git.
 
 Les profils locaux CONSTANT restent distincts des comptes liés dans PR.SOCIAL.
-La tâche PR.SOCIAL affiche le lien et ne la déclare qu'après confirmation
-explicite que l'action a été réalisée manuellement.
+La tâche PR.SOCIAL affiche puis ouvre le lien; l'utilisateur effectue l'action
+et la confirme manuellement. Après 10 secondes, CONSTANT interroge l'API. Une
+réponse `on_check` signifie que PR.SOCIAL vérifie encore l'action; aucune tâche
+suivante n'est prise avant sa validation.
 
 ## Installation Termux depuis zéro
 
@@ -39,7 +40,7 @@ Il est relançable sans remplacer la configuration ni les données existantes.
 cd ~/PrS && bash launch.sh
 ```
 
-Pour mettre à jour un clone existant, utilise l'option `[13]` du menu, ou :
+Pour mettre à jour un clone existant, utilise l'option `[11]` du menu, ou :
 
 ```sh
 cd ~/PrS && git pull --ff-only && bash install.sh
@@ -47,7 +48,7 @@ cd ~/PrS && git pull --ff-only && bash install.sh
 
 ## Menu
 
-Les options sont numérotées `[01]` à `[15]`; `[00]` déconnecte et quitte.
+Les options sont numérotées `[01]` à `[13]`; `[00]` déconnecte et quitte.
 L'écran d'aide intégré et les guides du dossier `docs/` décrivent chaque option.
 
 ## Tests

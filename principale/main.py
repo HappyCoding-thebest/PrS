@@ -10,12 +10,11 @@ import sys
 import time
 from pathlib import Path
 
-from rich.progress import BarColumn, Progress, TextColumn
 from rich.table import Table
 from rich.prompt import Prompt
 from rich.text import Text
 
-from . import auth, comptes, configuration, interface, instagram_api, journal, liens, pr_social_api, simulation
+from . import auth, comptes, configuration, interface, instagram_api, journal, liens, pr_social_api
 
 
 def _online() -> bool:
@@ -176,19 +175,6 @@ def _browse_links() -> None:
         )
 
 
-def _show_demo_links() -> None:
-    kind = _kind_prompt()
-    if kind is None:
-        return
-    interface.begin_page("Liens de démonstration")
-    examples = liens.demo_links(kind)
-    interface.message(
-        "Ces liens utilisent le domaine réservé .invalid : ils sont fictifs, ne mènent pas à Instagram et ne sont pas enregistrés.",
-        "yellow",
-    )
-    interface.show_list("Exemples fictifs", examples)
-
-
 def _manual_action(kind: str, config: dict) -> None:
     entries = liens.read_links(kind)
     if not entries:
@@ -294,101 +280,82 @@ def _pr_social_manual_task() -> None:
         f"(état {confirmation.get('state', 'inconnu')}).",
         "cyan",
     )
-    if not interface.confirm(
-        f"Réserver une commande J’aime (service {service['service_id']}) ?",
-        default=False,
-    ):
-        interface.message("Aucune commande réservée.", "dim")
-        return
-
-    try:
-        order = client.get_order(
-            service_id=service["service_id"],
-            account_identity=account_name,
-        )
-    except pr_social_api.PrSocialApiError as exc:
-        interface.message(f"Impossible d’obtenir la commande : {exc}", "red")
-        return
-
-    interface.console.print(
-        Text(
-            f"Commande {order['id']} — ouvre manuellement cette URL avec @{account_name} :\n{order['url']}",
-            style="cyan",
-        )
-    )
-    interface.message(
-        "CONSTANT n'effectue pas le J’aime. La commande expire après 600 secondes.",
-        "yellow",
-    )
-    if not interface.confirm("As-tu réellement effectué le J’aime dans Instagram ?", default=False):
-        try:
-            client.ignore_order(order_id=order["id"], account_identity=account_name)
-        except pr_social_api.PrSocialApiError as exc:
-            interface.message(f"Libération impossible : {exc}", "red")
-        else:
-            interface.message("Commande libérée; aucune action n’a été déclarée.", "dim")
-        return
-
-    try:
-        result = client.check_order(order_id=order["id"], account_identity=account_name)
-    except pr_social_api.PrSocialApiError as exc:
-        interface.message(f"Déclaration impossible : {exc}", "red")
-        return
-    status = result.get("status", "reçue")
-    reward = result.get("reward")
-    reward_text = f" — récompense : {reward} USD" if reward is not None else ""
-    interface.message(f"Déclaration envoyée à PR.SOCIAL (état : {status}){reward_text}.", "green")
-
-
-def _simulate() -> None:
-    choice = Prompt.ask(
-        "Simuler avec [e]xemples fictifs ou [l]iens enregistrés ?",
-        choices=["e", "l", "q"],
-        default="e",
-        show_choices=False,
-    )
-    if choice == "q":
-        return
-    if choice == "e":
-        entries = liens.demo_links("publication", 5) + liens.demo_links("profil", 5)
-    else:
-        entries = liens.read_links("publication") + liens.read_links("profil")
-        if not entries:
-            interface.message("Aucun lien enregistré. Simulation annulée.", "yellow")
+    while True:
+        if not interface.confirm(
+            f"Réserver une commande J’aime (service {service['service_id']}) ?",
+            default=False,
+        ):
+            interface.message("Aucune autre commande réservée.", "dim")
             return
-    entries = entries[:100]
-    interface.message("MODE SIMULATION — aucune action Instagram réelle n'est effectuée.", "bold red")
-    with Progress(
-        TextColumn("[cyan]Simulation"),
-        BarColumn(),
-        TextColumn("{task.completed}/{task.total}"),
-        console=interface.console,
-    ) as progress:
-        task = progress.add_task("simulation", total=len(entries))
 
-        def advance(_index: int, _url: str, _status: str) -> None:
-            progress.update(task, advance=1)
+        try:
+            order = client.get_order(
+                service_id=service["service_id"],
+                account_identity=account_name,
+            )
+        except pr_social_api.PrSocialApiError as exc:
+            interface.message(f"Impossible d’obtenir la commande : {exc}", "red")
+            return
 
-        result = simulation.run_simulation(entries, error_rate=0.1, delay=0.08, on_item=advance)
-    config = configuration.load_config()
-    account_name = comptes.active_account(config)
-    for url, status in result.details:
-        journal.record(
-            account=account_name,
-            operation="simulation",
-            url=url,
-            status=status,
-            duration_ms=int(result.duree_secondes * 1000 / max(result.total, 1)),
-            message="Mode local; aucune interaction réelle.",
+        try:
+            url = liens.normalize_instagram_url(order["url"], "publication")
+        except liens.LinkError as exc:
+            interface.message(f"Le lien reçu n’est pas une publication Instagram valide : {exc}", "red")
+            try:
+                client.ignore_order(order_id=order["id"], account_identity=account_name)
+            except pr_social_api.PrSocialApiError as release_error:
+                interface.message(f"Libération impossible : {release_error}", "red")
+            return
+
+        interface.console.print(
+            Text(
+                f"Commande {order['id']} — tâche pour @{account_name} :\n{url}",
+                style="cyan",
+            )
         )
-    table = Table(title="Résumé de la simulation", box=None)
-    table.add_column("Éléments", style="cyan")
-    table.add_column("Traités", style="green")
-    table.add_column("Ignorés", style="yellow")
-    table.add_column("Erreurs simulées", style="red")
-    table.add_row(str(result.total), str(result.traite), str(result.ignores), str(result.erreurs))
-    interface.console.print(table)
-    interface.message(f"Temps écoulé : {result.duree_secondes:.2f} s. Rien n'a été envoyé à Instagram.", "dim")
+        try:
+            opened = instagram_api.open_instagram_url(url)
+        except OSError as exc:
+            opened = False
+            interface.message(f"Ouverture automatique impossible : {exc}", "yellow")
+        if opened:
+            interface.message("Instagram a été ouvert. Effectue le J’aime manuellement, puis reviens ici.", "yellow")
+        else:
+            interface.message("Copie le lien affiché et ouvre-le dans Instagram.", "yellow")
+
+        if not interface.confirm("As-tu réellement effectué le J’aime dans Instagram ?", default=False):
+            try:
+                client.ignore_order(order_id=order["id"], account_identity=account_name)
+            except pr_social_api.PrSocialApiError as exc:
+                interface.message(f"Libération impossible : {exc}", "red")
+            else:
+                interface.message("Commande libérée; aucune action n’a été déclarée.", "dim")
+            return
+
+        interface.message("Attente de 10 secondes avant la vérification PR.SOCIAL…", "dim")
+        time.sleep(10)
+        try:
+            result = client.check_order(order_id=order["id"], account_identity=account_name)
+        except pr_social_api.PrSocialApiError as exc:
+            interface.message(f"Vérification impossible : {exc}", "red")
+            return
+
+        if result.get("status") == "on_check":
+            interface.message(
+                "Action transmise. PR.SOCIAL vérifie encore le J’aime; cela peut prendre plusieurs minutes. "
+                "Aucune nouvelle commande ne sera prise tant que cette vérification est en cours.",
+                "yellow",
+            )
+            return
+        if result.get("ok") is not True:
+            interface.message("PR.SOCIAL n’a pas confirmé la commande; aucune autre tâche ne sera prise.", "yellow")
+            return
+
+        reward = result.get("reward")
+        reward_text = f" — récompense : {reward} USD" if reward is not None else ""
+        interface.message(f"Tâche confirmée par PR.SOCIAL{reward_text}.", "green")
+        if not interface.confirm("Veux-tu récupérer un autre lien ?", default=False):
+            return
 
 
 def _history() -> None:
@@ -400,7 +367,7 @@ def _history() -> None:
     if not entries:
         interface.message("L'historique est vide.", "dim")
     else:
-        table = Table(title="Historique local (les simulations sont indiquées)", header_style="bold magenta")
+        table = Table(title="Historique local", header_style="bold magenta")
         for heading in ("Date UTC", "Compte", "Opération", "Statut", "URL"):
             table.add_column(heading, overflow="fold")
         for entry in entries[-30:]:
@@ -511,7 +478,7 @@ def _help() -> None:
         "[bold cyan]Aide CONSTANT[/bold cyan]\n"
         "Les comptes sont des identifiants locaux, pas des sessions Instagram. "
         "Ajoute des URL publiques, ouvre-les puis effectue toute interaction manuellement. "
-        "La simulation est hors ligne et ne réalise aucune action. "
+        "La tâche PR.SOCIAL ne déclare qu'une action confirmée manuellement. "
         "Consulte README.md et docs/ pour l'installation, la confidentialité et le dépannage."
     )
     root = Path(__file__).resolve().parents[1]
@@ -535,22 +502,18 @@ def _dispatch(choice: int, config: dict) -> bool:
     elif choice == 6:
         _browse_links()
     elif choice == 7:
-        _show_demo_links()
-    elif choice == 8:
         _manual_action("publication", config)
-    elif choice == 9:
+    elif choice == 8:
         _manual_action("profil", config)
-    elif choice == 10:
-        _simulate()
-    elif choice == 11:
+    elif choice == 9:
         _history()
-    elif choice == 12:
+    elif choice == 10:
         _settings(config)
-    elif choice == 13:
+    elif choice == 11:
         _update()
-    elif choice == 14:
+    elif choice == 12:
         _help()
-    elif choice == 15:
+    elif choice == 13:
         _pr_social_manual_task()
     else:
         interface.message("Option inconnue.", "yellow")

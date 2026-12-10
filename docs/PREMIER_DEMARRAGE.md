@@ -22,7 +22,7 @@ Le menu accepte les numéros affichés. Les saisies inconnues sont refusées san
 quitter le programme. `[00]` ferme la session. `Ctrl+C` interrompt proprement
 l'application.
 
-Pour désactiver l'animation au lancement, choisis `[12] Paramètres`. Le mode
+Pour désactiver l'animation au lancement, choisis `[10] Paramètres`. Le mode
 `CONSTANT_NO_ANIMATIONS=1` permet aussi de désactiver l'animation pour un seul
 lancement.
 

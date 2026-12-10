@@ -57,6 +57,7 @@ def test_pr_social_task_is_released_instead_of_reported_without_manual_completio
     monkeypatch.setattr(main.Prompt, "ask", lambda *_args, **_kwargs: "prsa_test-secret")
     monkeypatch.setattr(main.pr_social_api, "PrSocialApiClient", lambda **_kwargs: client)
     monkeypatch.setattr(main.interface, "confirm", lambda *_args, **_kwargs: next(confirmations))
+    monkeypatch.setattr(main.instagram_api, "open_instagram_url", lambda _url: True)
     monkeypatch.setattr(main.interface.console, "print", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(main.interface, "message", lambda *_args, **_kwargs: None)
 
@@ -64,6 +65,48 @@ def test_pr_social_task_is_released_instead_of_reported_without_manual_completio
 
     assert client.ignored
     assert not client.checked
+
+
+def test_pr_social_task_opens_link_waits_and_stops_while_api_check_is_pending(monkeypatch):
+    class FakeClient:
+        def __init__(self, _token):
+            self.order_requests = 0
+
+        def services(self):
+            return [{"service_id": 2, "platform": "instagram", "action": "like", "available": 2}]
+
+        def accounts(self):
+            return [{"username": "nature_with_eliza", "status": "active"}]
+
+        def account_confirmation(self, _username):
+            return {"state": "confirmed"}
+
+        def get_order(self, **_kwargs):
+            self.order_requests += 1
+            return {"id": 42, "url": "https://www.instagram.com/p/example/"}
+
+        def check_order(self, **_kwargs):
+            return {"ok": True, "status": "on_check"}
+
+    client = FakeClient("prsa_test-secret")
+    confirmations = iter((True, True))
+    opened_urls = []
+    sleeps = []
+    messages = []
+    monkeypatch.setattr(main.Prompt, "ask", lambda *_args, **_kwargs: "prsa_test-secret")
+    monkeypatch.setattr(main.pr_social_api, "PrSocialApiClient", lambda **_kwargs: client)
+    monkeypatch.setattr(main.interface, "confirm", lambda *_args, **_kwargs: next(confirmations))
+    monkeypatch.setattr(main.instagram_api, "open_instagram_url", lambda url: opened_urls.append(url) or True)
+    monkeypatch.setattr(main.time, "sleep", sleeps.append)
+    monkeypatch.setattr(main.interface.console, "print", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(main.interface, "message", lambda text, *_args, **_kwargs: messages.append(text))
+
+    main._pr_social_manual_task()
+
+    assert opened_urls == ["https://www.instagram.com/p/example/"]
+    assert sleeps == [10]
+    assert client.order_requests == 1
+    assert any("vérifie encore" in message for message in messages)
 
 
 def test_pr_social_key_is_prompted_hidden_before_api_access(monkeypatch):

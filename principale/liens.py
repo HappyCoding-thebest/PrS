@@ -146,13 +146,3 @@ def remove_link(kind: str, value: str) -> bool:
     links.remove(normalized)
     save_links(kind, links)
     return True
-
-
-def demo_links(kind: str, count: int = 5) -> list[str]:
-    if kind not in {"publication", "profil"}:
-        raise LinkError("Type de lien inconnu.")
-    if not 1 <= count <= 20:
-        raise LinkError("Le nombre de liens de démonstration doit être compris entre 1 et 20.")
-    if kind == "publication":
-        return [f"https://instagram.example.invalid/p/DEMO{i:04d}/" for i in range(1, count + 1)]
-    return [f"https://instagram.example.invalid/demo_profile_{i:02d}/" for i in range(1, count + 1)]

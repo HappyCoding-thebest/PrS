@@ -3,7 +3,6 @@ import pytest
 from principale.liens import (
     LinkError,
     add_link,
-    demo_links,
     import_links,
     normalize_instagram_url,
     read_links,
@@ -38,10 +37,6 @@ def test_add_link_deduplicates_and_stores_outside_repository(tmp_path, monkeypat
     assert add_link("publication", "instagram.com/p/ABC") is True
     assert add_link("publication", "https://www.instagram.com/p/ABC/") is False
     assert read_links("publication") == ["https://www.instagram.com/p/ABC/"]
-
-
-def test_demo_links_use_reserved_invalid_domain():
-    assert all(".example.invalid/" in url for url in demo_links("publication"))
 
 
 def test_import_counts_duplicates_as_rejected_lines(tmp_path, monkeypatch):

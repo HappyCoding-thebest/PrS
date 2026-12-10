@@ -5,7 +5,7 @@ from principale.interface import MENU_OPTIONS
 
 
 def test_menu_contains_all_requested_numbered_actions():
-    assert [number for number, _label in MENU_OPTIONS] == list(range(1, 16))
+    assert [number for number, _label in MENU_OPTIONS] == list(range(1, 14))
 
 
 def test_begin_page_clears_content_and_redraws_constant_header(monkeypatch):

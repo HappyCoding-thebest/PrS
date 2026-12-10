@@ -26,15 +26,13 @@ MENU_OPTIONS = (
     (4, "🗑️ Supprimer un compte"),
     (5, "📥 Importer des liens Instagram"),
     (6, "🔎 Consulter les liens enregistrés"),
-    (7, "🧪 Obtenir des liens de démonstration"),
-    (8, "❤️ Ouvrir les publications à aimer"),
-    (9, "➕ Ouvrir les profils à suivre"),
-    (10, "▶️ Démarrer une simulation d'actions"),
-    (11, "📊 Consulter l'historique"),
-    (12, "⚙️ Paramètres"),
-    (13, "🔄 Mettre à jour CONSTANT"),
-    (14, "📖 Aide et documentation"),
-    (15, "🧩 Tâche manuelle PR.SOCIAL"),
+    (7, "❤️ Ouvrir les publications à aimer"),
+    (8, "➕ Ouvrir les profils à suivre"),
+    (9, "📊 Consulter l'historique"),
+    (10, "⚙️ Paramètres"),
+    (11, "🔄 Mettre à jour CONSTANT"),
+    (12, "📖 Aide et documentation"),
+    (13, "🧩 Tâche manuelle PR.SOCIAL"),
 )
 
 
